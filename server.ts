@@ -35,7 +35,7 @@ import type {BaseUnit, BusinessSegment, SaleSnapshotItem} from './src/types.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
-const isProd = process.env.NODE_ENV === 'production';
+const isProd = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
 
 app.set('trust proxy', 1);
 app.use(express.json({limit: '256kb'}));
