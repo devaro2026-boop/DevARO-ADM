@@ -1,0 +1,6 @@
+{
+  "name": "DevARO ADM",
+  "description": "Gestão financeira inteligente para lanchonetes, restaurantes e pequenos negócios com ficha técnica fracionada, controle de estoque, alertas de validade e lucro líquido diário.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
