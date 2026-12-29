@@ -3,13 +3,15 @@ services:
     name: devaro-adm
     runtime: node
     plan: free
-    region: ohio
-    buildCommand: npm install && npm run build
+    region: virginia
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: 22.18.0
       - key: TURSO_DATABASE_URL
         sync: false
       - key: TURSO_AUTH_TOKEN
