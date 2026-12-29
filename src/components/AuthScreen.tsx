@@ -4,6 +4,7 @@ import {Eye, EyeOff, ArrowRight, CheckCircle2, AlertCircle} from 'lucide-react';
 import {BUSINESS_SEGMENTS} from '../types';
 import type {BusinessSegment, WorkspaceData} from '../types';
 import {apiRequest, rememberWorkspaceVersion, setAuthToken} from '../api';
+import {PWAInstallButton} from './PWAInstallButton';
 
 type AuthMode = 'login' | 'register' | 'password';
 
@@ -106,8 +107,8 @@ export function AuthScreen({onAuthenticated}: AuthScreenProps) {
   return (
     <div className="min-h-screen bg-[#F4F6F9] flex flex-col">
       {/* Top Bar simples */}
-      <header className="w-full max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <header className="w-full max-w-6xl mx-auto px-6 py-5 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 shrink-0">
           <img
             src="/assets/aistudio/Logo_DevARO_ADM_com_Nuvem_e_Crescimento_33d64505.png"
             alt="DevARO ADM"
@@ -115,16 +116,19 @@ export function AuthScreen({onAuthenticated}: AuthScreenProps) {
             className="h-11 w-auto object-contain mix-blend-multiply"
           />
         </div>
-        <div className="hidden sm:flex items-center gap-6 text-sm text-slate-600">
-          <span>Ficha técnica fracionada</span>
-          <span aria-hidden="true" className="text-slate-300">
-            ·
-          </span>
-          <span>Estoque e validade</span>
-          <span aria-hidden="true" className="text-slate-300">
-            ·
-          </span>
-          <span>Lucro líquido diário</span>
+        <div className="flex items-center gap-5">
+          <div className="hidden md:flex items-center gap-5 text-sm text-slate-600 whitespace-nowrap">
+            <span>Ficha técnica fracionada</span>
+            <span aria-hidden="true" className="text-slate-300">
+              ·
+            </span>
+            <span>Estoque e validade</span>
+            <span aria-hidden="true" className="text-slate-300">
+              ·
+            </span>
+            <span>Lucro líquido diário</span>
+          </div>
+          <PWAInstallButton variant="header" />
         </div>
       </header>
 
@@ -456,6 +460,7 @@ export function AuthScreen({onAuthenticated}: AuthScreenProps) {
               </button>
             </form>
           </div>
+          <PWAInstallButton variant="card" />
         </section>
       </main>
 

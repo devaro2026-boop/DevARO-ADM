@@ -26,6 +26,8 @@ import {SalesView} from './components/SalesView';
 import {ExpensesView} from './components/ExpensesView';
 import {ReportsView} from './components/ReportsView';
 import {ToolsSettingsView} from './components/ToolsSettingsView';
+import {PWAInstallButton} from './components/PWAInstallButton';
+import {OfflineBanner} from './components/OfflineBanner';
 
 const NAV_ITEMS: Array<{id: NavTab; label: string; subtitle: string; icon: typeof LayoutDashboard}> = [
   {id: 'overview', label: 'Visão geral', subtitle: 'Resumo financeiro e alertas do dia', icon: LayoutDashboard},
@@ -125,7 +127,12 @@ export default function App() {
   }, [workspace]);
 
   if (!workspace) {
-    return <AuthScreen onAuthenticated={handleAuthenticated} />;
+    return (
+      <>
+        <AuthScreen onAuthenticated={handleAuthenticated} />
+        <OfflineBanner />
+      </>
+    );
   }
 
   const currentNav = NAV_ITEMS.find((n) => n.id === activeTab) || NAV_ITEMS[0];
@@ -211,6 +218,7 @@ export default function App() {
               {workspace.user.segment} · {workspace.user.name}
             </p>
           </div>
+          <PWAInstallButton variant="sidebar" />
           <button
             type="button"
             onClick={handleLogout}
@@ -241,6 +249,7 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton variant="header" />
             <button
               type="button"
               onClick={handleSync}
@@ -329,6 +338,7 @@ export default function App() {
           <span>{toast.text}</span>
         </div>
       )}
+      <OfflineBanner />
     </div>
   );
 }
