@@ -106,7 +106,10 @@ export default function App() {
       if (res.data?.workspace) {
         rememberWorkspaceVersion(res.data.workspace.user.dataVersion);
         setWorkspace(res.data.workspace);
-        showToast('success', 'Exemplo de lanchonete carregado! Explore as fichas técnicas e relatórios.');
+        showToast(
+          'success',
+          'Exemplo carregado! Quando quiser começar do zero, vá em Ferramentas e conta → Limpar dados.',
+        );
       }
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Erro ao carregar exemplo.');
@@ -214,7 +217,10 @@ export default function App() {
             <p className="text-sm font-semibold text-[#012257] truncate">
               {workspace.user.businessName}
             </p>
-            <p className="text-xs text-slate-500 truncate">
+            <p
+              className="text-xs text-slate-500 truncate"
+              title={`${workspace.user.segment} · ${workspace.user.name}`}
+            >
               {workspace.user.segment} · {workspace.user.name}
             </p>
           </div>

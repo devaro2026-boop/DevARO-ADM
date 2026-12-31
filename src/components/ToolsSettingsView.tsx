@@ -1,7 +1,7 @@
 import {useMemo, useState} from 'react';
 import type {FormEvent} from 'react';
-import {Calculator, Database, KeyRound, Layers, Save} from 'lucide-react';
-import {BUSINESS_SEGMENTS, computeProductEconomics, formatBRL} from '../types';
+import {Calculator, Check, Database, KeyRound, Layers, RotateCcw, Save, AlertTriangle, X} from 'lucide-react';
+import {BUSINESS_SEGMENTS, computeProductEconomics, formatBRL, parseSegments} from '../types';
 import type {BusinessSegment, WorkspaceData} from '../types';
 import {apiRequest, rememberWorkspaceVersion, setAuthToken} from '../api';
 
@@ -14,9 +14,25 @@ interface ToolsSettingsViewProps {
 export function ToolsSettingsView({workspace, onWorkspaceUpdate, onError}: ToolsSettingsViewProps) {
   // Configurações
   const [businessName, setBusinessName] = useState(workspace.user.businessName);
-  const [segment, setSegment] = useState<BusinessSegment>(workspace.user.segment);
+  const [segments, setSegments] = useState<BusinessSegment[]>(() =>
+    workspace.user.segments?.length > 0 ? workspace.user.segments : parseSegments(workspace.user.segment),
+  );
   const [settings, setSettings] = useState(workspace.user.settings);
   const [savingSettings, setSavingSettings] = useState(false);
+
+  // Limpar dados e começar do zero
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetConfirmed, setResetConfirmed] = useState(false);
+  const [resetting, setResetting] = useState(false);
+
+  const toggleSegment = (seg: BusinessSegment) => {
+    setSegments((prev) => {
+      if (prev.includes(seg)) {
+        return prev.length > 1 ? prev.filter((item) => item !== seg) : prev;
+      }
+      return [...prev, seg];
+    });
+  };
 
   // Trocar senha
   const [currentPassword, setCurrentPassword] = useState('');
@@ -89,7 +105,7 @@ export function ToolsSettingsView({workspace, onWorkspaceUpdate, onError}: Tools
     try {
       const res = await apiRequest<{workspace: WorkspaceData}>('/api/settings', {
         method: 'PUT',
-        body: {businessName: businessName.trim(), segment, settings},
+        body: {businessName: businessName.trim(), segments, settings},
       });
       if (res.data?.workspace) {
         rememberWorkspaceVersion(res.data.workspace.user.dataVersion);
@@ -99,6 +115,31 @@ export function ToolsSettingsView({workspace, onWorkspaceUpdate, onError}: Tools
       onError(err instanceof Error ? err.message : 'Erro ao salvar configurações.');
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const handleResetWorkspace = async () => {
+    if (!resetConfirmed) return;
+    setResetting(true);
+    try {
+      const res = await apiRequest<{workspace: WorkspaceData}>('/api/workspace/reset', {
+        method: 'POST',
+        body: {confirm: true},
+      });
+      if (res.data?.workspace) {
+        rememberWorkspaceVersion(res.data.workspace.user.dataVersion);
+        setSelectedComboIds([]);
+        setShowResetModal(false);
+        setResetConfirmed(false);
+        onWorkspaceUpdate(
+          res.data.workspace,
+          'Todos os registros foram limpos. Sua loja está em branco para começar do zero.',
+        );
+      }
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Erro ao limpar dados da loja.');
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -300,7 +341,7 @@ export function ToolsSettingsView({workspace, onWorkspaceUpdate, onError}: Tools
 
         <form onSubmit={handleSaveSettings} className="space-y-4">
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-2 lg:col-span-3">
               <label className="block text-xs font-medium text-slate-700 mb-1">Nome da empresa</label>
               <input
                 required
@@ -308,20 +349,6 @@ export function ToolsSettingsView({workspace, onWorkspaceUpdate, onError}: Tools
                 onChange={(e) => setBusinessName(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
               />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Segmento</label>
-              <select
-                value={segment}
-                onChange={(e) => setSegment(e.target.value as BusinessSegment)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-              >
-                {BUSINESS_SEGMENTS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -337,6 +364,38 @@ export function ToolsSettingsView({workspace, onWorkspaceUpdate, onError}: Tools
                 }
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
               />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700">
+                Segmentos da loja
+              </label>
+              <span className="text-xs text-slate-500">
+                {segments.length} {segments.length === 1 ? 'selecionado' : 'selecionados'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {BUSINESS_SEGMENTS.map((seg) => {
+                const selected = segments.includes(seg);
+                return (
+                  <button
+                    key={seg}
+                    type="button"
+                    onClick={() => toggleSegment(seg)}
+                    aria-pressed={selected}
+                    className={`px-3 py-2 text-xs font-medium rounded-lg border text-left flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-[#012257] border-[#012257] text-white'
+                        : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400'
+                    }`}
+                  >
+                    <span className="truncate">{seg}</span>
+                    {selected && <Check className="w-3.5 h-3.5 text-[#FF6A00] shrink-0" />}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -459,6 +518,108 @@ export function ToolsSettingsView({workspace, onWorkspaceUpdate, onError}: Tools
           </p>
         </section>
       </div>
+
+      {/* Começar do zero (Limpar dados da loja) */}
+      <section className="bg-white border border-red-200 rounded-xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1 max-w-2xl">
+          <div className="flex items-center gap-2">
+            <RotateCcw className="w-4 h-4 text-red-700" />
+            <h2 className="text-base font-semibold text-red-800">Limpar dados e começar do zero</h2>
+          </div>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Apaga todos os insumos, fichas técnicas, vendas, despesas e relatórios diários desta loja para
+            você cadastrar seus dados reais em branco. Sua conta, nome da loja, segmentos e taxas continuam
+            salvos.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setResetConfirmed(false);
+            setShowResetModal(true);
+          }}
+          className="px-4 py-2 text-sm font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+        >
+          Deixar tudo em branco
+        </button>
+      </section>
+
+      {showResetModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          onClick={() => !resetting && setShowResetModal(false)}
+        >
+          <div
+            className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="w-5 h-5 text-red-700 shrink-0" />
+                <h3 className="text-base font-bold text-[#012257]">
+                  Confirmar limpeza da loja
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => setShowResetModal(false)}
+                className="p-1 text-slate-500 hover:bg-slate-100 rounded-lg cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="text-sm text-slate-700 space-y-2 leading-relaxed">
+              <p>
+                Isso vai remover permanentemente de <strong>{workspace.user.businessName}</strong>:
+              </p>
+              <ul className="list-disc list-inside text-xs text-slate-600 space-y-1">
+                <li>{workspace.ingredients.length} insumos e dados de estoque/validade</li>
+                <li>{workspace.products.length} produtos e fichas técnicas</li>
+                <li>{workspace.sales.length} vendas registradas</li>
+                <li>{workspace.expenses.length} despesas e resumos diários</li>
+              </ul>
+              <p className="text-xs text-slate-500 pt-1">
+                Sua conta, login, nome da loja, segmentos e taxas configuradas serão mantidos.
+              </p>
+            </div>
+
+            <label className="flex items-start gap-2.5 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-900 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={resetConfirmed}
+                onChange={(e) => setResetConfirmed(e.target.checked)}
+                className="mt-0.5 accent-red-700"
+              />
+              <span>
+                Entendo que essa ação não pode ser desfeita e quero deixar a loja em branco para começar do
+                zero.
+              </span>
+            </label>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => setShowResetModal(false)}
+                className="px-4 py-2 text-sm text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={!resetConfirmed || resetting}
+                onClick={handleResetWorkspace}
+                className="px-4 py-2 text-sm font-semibold text-white bg-red-700 hover:bg-red-800 disabled:opacity-50 rounded-lg cursor-pointer"
+              >
+                {resetting ? 'Limpando...' : 'Sim, limpar tudo'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

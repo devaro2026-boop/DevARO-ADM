@@ -6,6 +6,7 @@ import {
   DEFAULT_SETTINGS,
   calcIngredientUnitCost,
   getFeePctForPayment,
+  parseSegments,
   todayISO,
 } from '../src/types.ts';
 import type {
@@ -223,7 +224,8 @@ export async function loadWorkspace(userId: string): Promise<WorkspaceData | nul
       email: String(u.email),
       name: String(u.name),
       businessName: String(u.business_name),
-      segment: String(u.segment) as BusinessSegment,
+      segment: parseSegments(u.segment).join(' · '),
+      segments: parseSegments(u.segment),
       settings: parseSettings(u.settings_json),
       dataVersion,
     },
@@ -287,6 +289,23 @@ export async function getUserSettings(userId: string): Promise<BusinessSettings>
     args: [userId],
   });
   return parseSettings(rs.rows[0]?.settings_json);
+}
+
+export async function resetWorkspaceData(userId: string): Promise<void> {
+  const db = getDb();
+  await db.batch(
+    [
+      {sql: 'DELETE FROM product_items WHERE user_id = ?', args: [userId]},
+      {sql: 'DELETE FROM products WHERE user_id = ?', args: [userId]},
+      {sql: 'DELETE FROM ingredients WHERE user_id = ?', args: [userId]},
+      {sql: 'DELETE FROM sales WHERE user_id = ?', args: [userId]},
+      {sql: 'DELETE FROM expenses WHERE user_id = ?', args: [userId]},
+      {sql: 'DELETE FROM daily_summaries WHERE user_id = ?', args: [userId]},
+      bumpVersionStmt(userId),
+    ],
+    'write',
+  );
+  invalidateUserCache(userId);
 }
 
 export async function seedStarterSnackBar(userId: string): Promise<void> {

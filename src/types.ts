@@ -31,7 +31,8 @@ export interface UserProfile {
   email: string;
   name: string;
   businessName: string;
-  segment: BusinessSegment;
+  segment: string;
+  segments: BusinessSegment[];
   settings: BusinessSettings;
   dataVersion: number;
 }
@@ -155,6 +156,32 @@ export const BUSINESS_SEGMENTS: BusinessSegment[] = [
   'Marmitaria',
   'Outro',
 ];
+
+export function parseSegments(raw: unknown): BusinessSegment[] {
+  if (Array.isArray(raw)) {
+    const valid = raw.filter((s): s is BusinessSegment =>
+      BUSINESS_SEGMENTS.includes(s as BusinessSegment),
+    );
+    const unique = Array.from(new Set(valid));
+    return unique.length > 0 ? unique : ['Lanchonete'];
+  }
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    const parts = raw
+      .split(/[,·|]/)
+      .map((s) => s.trim())
+      .filter((s): s is BusinessSegment => BUSINESS_SEGMENTS.includes(s as BusinessSegment));
+    const unique = Array.from(new Set(parts));
+    return unique.length > 0 ? unique : ['Lanchonete'];
+  }
+  return ['Lanchonete'];
+}
+
+export function serializeSegments(segments: BusinessSegment[]): string {
+  const unique = Array.from(
+    new Set(segments.filter((s): s is BusinessSegment => BUSINESS_SEGMENTS.includes(s))),
+  );
+  return (unique.length > 0 ? unique : ['Lanchonete']).join(', ');
+}
 
 export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   pix: 'PIX',

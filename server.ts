@@ -20,6 +20,7 @@ import {
   getUserDataVersion,
   getUserSettings,
   loadWorkspace,
+  resetWorkspaceData,
   roundMoney,
   roundQty,
   seedStarterSnackBar,
@@ -29,6 +30,7 @@ import {
   DEFAULT_SETTINGS,
   calcIngredientUnitCost,
   getFeePctForPayment,
+  serializeSegments,
   todayISO,
 } from './src/types.ts';
 import type {BaseUnit, BusinessSegment, SaleSnapshotItem} from './src/types.ts';
@@ -49,19 +51,22 @@ app.use((_req, res, next) => {
 
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
+const segmentEnum = z.enum([
+  'Lanchonete',
+  'Restaurante',
+  'Padaria',
+  'Pizzaria',
+  'Cafeteria',
+  'Açaí e Sorveteria',
+  'Marmitaria',
+  'Outro',
+]);
+
 const registerSchema = z.object({
   name: z.string().trim().min(2, 'Informe seu nome completo.').max(80),
   businessName: z.string().trim().min(2, 'Informe o nome da empresa.').max(100),
-  segment: z.enum([
-    'Lanchonete',
-    'Restaurante',
-    'Padaria',
-    'Pizzaria',
-    'Cafeteria',
-    'Açaí e Sorveteria',
-    'Marmitaria',
-    'Outro',
-  ]),
+  segments: z.array(segmentEnum).min(1, 'Selecione pelo menos 1 segmento.').max(8).optional(),
+  segment: segmentEnum.optional(),
   email: z.string().trim().toLowerCase().email('Informe um e-mail válido.').max(140),
   password: z.string().min(8, 'A senha precisa ter pelo menos 8 caracteres.').max(120),
 });
@@ -84,16 +89,8 @@ const changePasswordAuthedSchema = z.object({
 
 const settingsSchema = z.object({
   businessName: z.string().trim().min(2).max(100),
-  segment: z.enum([
-    'Lanchonete',
-    'Restaurante',
-    'Padaria',
-    'Pizzaria',
-    'Cafeteria',
-    'Açaí e Sorveteria',
-    'Marmitaria',
-    'Outro',
-  ]),
+  segments: z.array(segmentEnum).min(1, 'Selecione pelo menos 1 segmento.').max(8).optional(),
+  segment: segmentEnum.optional(),
   settings: z.object({
     pixFeePct: z.number().finite().min(0).max(40),
     debitFeePct: z.number().finite().min(0).max(40),
@@ -191,7 +188,9 @@ app.post('/api/auth/register', authRateLimit, async (req, res) => {
   }
 
   try {
-    const {name, businessName, segment, email, password} = parsed.data;
+    const {name, businessName, segments, segment, email, password} = parsed.data;
+    const chosenSegments: BusinessSegment[] =
+      segments && segments.length > 0 ? segments : segment ? [segment] : ['Lanchonete'];
     const db = getDb();
     const existing = await db.execute({
       sql: 'SELECT id FROM users WHERE email = ? LIMIT 1',
@@ -209,7 +208,16 @@ app.post('/api/auth/register', authRateLimit, async (req, res) => {
     await db.execute({
       sql: `INSERT INTO users (id, email, password_hash, name, business_name, segment, token_version, data_version, settings_json, created_at)
             VALUES (?, ?, ?, ?, ?, ?, 1, 1, ?, ?)`,
-      args: [userId, email, passwordHash, name, businessName, segment, JSON.stringify(DEFAULT_SETTINGS), now],
+      args: [
+        userId,
+        email,
+        passwordHash,
+        name,
+        businessName,
+        serializeSegments(chosenSegments),
+        JSON.stringify(DEFAULT_SETTINGS),
+        now,
+      ],
     });
 
     const token = signSessionToken(userId, email, 1);
@@ -390,6 +398,23 @@ app.post('/api/seed-demo', requireAuth, async (req: AuthedRequest, res) => {
   }
 });
 
+app.post('/api/workspace/reset', requireAuth, async (req: AuthedRequest, res) => {
+  const confirmed = Boolean(req.body && req.body.confirm === true);
+  if (!confirmed) {
+    res.status(400).json({error: 'Confirme a limpeza antes de continuar.'});
+    return;
+  }
+  try {
+    const userId = req.auth!.userId;
+    await resetWorkspaceData(userId);
+    const workspace = await loadWorkspace(userId);
+    res.json({workspace});
+  } catch (err) {
+    console.error('Reset workspace error:', err);
+    res.status(500).json({error: 'Não foi possível limpar os dados agora.'});
+  }
+});
+
 app.put('/api/settings', requireAuth, async (req: AuthedRequest, res) => {
   const parsed = settingsSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -399,12 +424,18 @@ app.put('/api/settings', requireAuth, async (req: AuthedRequest, res) => {
 
   try {
     const userId = req.auth!.userId;
+    const chosenSegments: BusinessSegment[] =
+      parsed.data.segments && parsed.data.segments.length > 0
+        ? parsed.data.segments
+        : parsed.data.segment
+          ? [parsed.data.segment]
+          : ['Lanchonete'];
     const db = getDb();
     await db.execute({
       sql: 'UPDATE users SET business_name = ?, segment = ?, settings_json = ?, data_version = data_version + 1 WHERE id = ?',
       args: [
         parsed.data.businessName,
-        parsed.data.segment as BusinessSegment,
+        serializeSegments(chosenSegments),
         JSON.stringify(parsed.data.settings),
         userId,
       ],

@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import type {FormEvent} from 'react';
-import {Eye, EyeOff, ArrowRight, CheckCircle2, AlertCircle} from 'lucide-react';
+import {Eye, EyeOff, ArrowRight, CheckCircle2, AlertCircle, Check} from 'lucide-react';
 import {BUSINESS_SEGMENTS} from '../types';
 import type {BusinessSegment, WorkspaceData} from '../types';
 import {apiRequest, rememberWorkspaceVersion, setAuthToken} from '../api';
@@ -32,10 +32,19 @@ export function AuthScreen({onAuthenticated}: AuthScreenProps) {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [businessName, setBusinessName] = useState('');
-  const [segment, setSegment] = useState<BusinessSegment>('Lanchonete');
+  const [segments, setSegments] = useState<BusinessSegment[]>(['Lanchonete']);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
+
+  const toggleSegment = (seg: BusinessSegment) => {
+    setSegments((prev) => {
+      if (prev.includes(seg)) {
+        return prev.length > 1 ? prev.filter((item) => item !== seg) : prev;
+      }
+      return [...prev, seg];
+    });
+  };
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
@@ -66,7 +75,7 @@ export function AuthScreen({onAuthenticated}: AuthScreenProps) {
           body: {
             name: name.trim(),
             businessName: businessName.trim(),
-            segment,
+            segments,
             email: email.trim(),
             password,
           },
@@ -310,36 +319,52 @@ export function AuthScreen({onAuthenticated}: AuthScreenProps) {
                       className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:border-[#FF6A00] focus:ring-2 focus:ring-[#FF6A00]/20"
                     />
                   </div>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Nome do negócio
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                      Nome do negócio
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={businessName}
+                      onChange={(e) => setBusinessName(e.target.value)}
+                      placeholder="Ex: Burger da Praça"
+                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:border-[#FF6A00] focus:ring-2 focus:ring-[#FF6A00]/20"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label className="block text-xs font-medium text-slate-700">
+                        Segmentos do negócio
                       </label>
-                      <input
-                        type="text"
-                        required
-                        value={businessName}
-                        onChange={(e) => setBusinessName(e.target.value)}
-                        placeholder="Ex: Burger da Praça"
-                        className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:border-[#FF6A00] focus:ring-2 focus:ring-[#FF6A00]/20"
-                      />
+                      <span className="text-xs text-slate-500">
+                        {segments.length} {segments.length === 1 ? 'selecionado' : 'selecionados'}
+                      </span>
                     </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Segmento
-                      </label>
-                      <select
-                        value={segment}
-                        onChange={(e) => setSegment(e.target.value as BusinessSegment)}
-                        className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:border-[#FF6A00] focus:ring-2 focus:ring-[#FF6A00]/20"
-                      >
-                        {BUSINESS_SEGMENTS.map((seg) => (
-                          <option key={seg} value={seg}>
-                            {seg}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="grid grid-cols-2 gap-2">
+                      {BUSINESS_SEGMENTS.map((seg) => {
+                        const selected = segments.includes(seg);
+                        return (
+                          <button
+                            key={seg}
+                            type="button"
+                            onClick={() => toggleSegment(seg)}
+                            aria-pressed={selected}
+                            className={`px-3 py-2 text-xs font-medium rounded-lg border text-left flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-[#012257] border-[#012257] text-white'
+                                : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400'
+                            }`}
+                          >
+                            <span className="truncate">{seg}</span>
+                            {selected && <Check className="w-3.5 h-3.5 text-[#FF6A00] shrink-0" />}
+                          </button>
+                        );
+                      })}
                     </div>
+                    <p className="text-xs text-slate-500 mt-1.5">
+                      Você pode marcar mais de um segmento (ex.: Lanchonete e Pizzaria).
+                    </p>
                   </div>
                 </>
               )}
